@@ -44,11 +44,16 @@ abstract contract AuthorizedExecutor is ReentrancyGuard {
      * @param actionData abi-encoded calldata to execute on the target
      */
     function execute(address target, bytes calldata actionData) external nonReentrant returns (bytes memory) {
-        // Read the 4-bytes selector at the beginning of `actionData`
+
+        if (actionData.length < 4) {
+            revert NotAllowed();
+        }
         bytes4 selector;
-        uint256 calldataOffset = 4 + 32 * 3; // calldata position where `actionData` begins
+        // 不要计算偏移量，直接使用actionData.offset来获取calldata中actionData的起始位置
+        // uint256 calldataOffset = 4 + 32 * 3; // calldata position where `actionData` begins
         assembly {
-            selector := calldataload(calldataOffset)
+            // selector := calldataload(calldataOffset)
+            selector := calldataload(actionData.offset)
         }
 
         if (!permissions[getActionId(selector, msg.sender, target)]) {
