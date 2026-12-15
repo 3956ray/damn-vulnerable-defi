@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test, console} from "forge-std/Test.sol";
 import {DamnValuableToken} from "../../src/DamnValuableToken.sol";
-import {PuppetPool} from "../../src/puppet/PuppetPool.sol";
+import {PuppetPool, IDvtEthOracle} from "../../src/puppet/PuppetPool.sol";
 import {IUniswapV1Exchange} from "../../src/puppet/IUniswapV1Exchange.sol";
 import {IUniswapV1Factory} from "../../src/puppet/IUniswapV1Factory.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -60,8 +60,9 @@ contract PuppetChallenge is Test {
         // Create a new exchange for the token
         uniswapV1Exchange = IUniswapV1Exchange(uniswapV1Factory.createExchange(address(token)));
 
-        // Deploy the lending pool
-        lendingPool = new PuppetPool(address(token), address(uniswapV1Exchange));
+        // Deploy the lending pool with an independent test oracle
+        MockDvtEthOracle oracle = new MockDvtEthOracle(1e18);
+        lendingPool = new PuppetPool(address(token), address(oracle));
 
         // Add initial token and ETH liquidity to the pool
         token.approve(address(uniswapV1Exchange), UNISWAP_INITIAL_TOKEN_RESERVE);
@@ -135,6 +136,20 @@ contract PuppetChallenge is Test {
         // All tokens of the lending pool were deposited into the recovery account
         assertEq(token.balanceOf(address(lendingPool)), 0, "Pool still has tokens");
         assertGe(token.balanceOf(recovery), POOL_INITIAL_TOKEN_BALANCE, "Not enough tokens in recovery account");
+    }
+}
+
+contract MockDvtEthOracle is IDvtEthOracle {
+    uint256 private immutable _priceWad;
+    uint256 private immutable _updatedAt;
+
+    constructor(uint256 priceWad) {
+        _priceWad = priceWad;
+        _updatedAt = block.timestamp;
+    }
+
+    function priceEthPerDvt() external view returns (uint256 priceWad, uint256 updatedAt) {
+        return (_priceWad, _updatedAt);
     }
 }
 
